@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}CourseUp | Course Discovery{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"></head>
+<body>
+<header class="topbar"><a class="brand" href="{{ url_for('home') }}"><span class="brand-mark">C</span><span>CourseUp <small>LEARN • GROW • ACHIEVE</small></span></a>
+<nav class="main-nav" aria-label="เมนูหลัก"><a href="{{ url_for('home') }}">หน้าแรก</a><a href="{{ url_for('courses') }}">หลักสูตร</a><a href="{{ url_for('career_navigator') }}">AI Career</a><a href="{{ url_for('learning_progress') }}">แผนการเรียน</a><a href="{{ url_for('chat_page') }}">ผู้ช่วย AI</a><a href="{{ url_for('favorites') }}">รายการโปรด</a>{% if current_user %}{% if current_role=='admin' %}<a href="{{ url_for('admin_dashboard') }}">จัดการระบบ</a>{% endif %}<a href="{{ url_for('profile') }}">บัญชี</a><a class="nav-cta" href="{{ url_for('logout') }}">ออกจากระบบ</a>{% else %}<a href="{{ url_for('login') }}">เข้าสู่ระบบ</a><a class="nav-cta" href="{{ url_for('register') }}">สมัครสมาชิก</a>{% endif %}</nav>
+</header>
+<main class="page">
+{% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-wrap">{% for category,message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
+{% block content %}{% endblock %}
+</main>
+<footer><div class="footer-inner"><b>CourseUp | Course Discovery</b><span>แพลตฟอร์มค้นหาข้อมูลหลักสูตรอบรม</span><span>AI Career Guidance • Personalized Learning</span></div></footer>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>{% block scripts %}{% endblock %}
+</body></html>

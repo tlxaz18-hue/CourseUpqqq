@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}CourseUp AI Assistant{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <span class="eyebrow">YOUR LEARNING ASSISTANT</span>
+  <h1>AI Course Assistant</h1>
+  <p>ถามเกี่ยวกับหลักสูตรอบรมได้เลย ผู้ช่วยจะค้นข้อมูลจากหลักสูตรใน CourseUp ก่อนตอบ</p>
+</div>
+<div class="chat-shell">
+  <div class="chat-top">
+    <div class="bot-avatar">✦</div>
+    <div><b>CourseUp Assistant · Claude</b><small>ผู้ช่วยแนะนำหลักสูตรด้วย Claude AI</small></div>
+    <span class="status-pill" id="chatStatus">{{ 'พร้อมใช้งาน' if chatbot_connected else 'รอตั้งค่า API Key' }}</span>
+  </div>
+  <div class="chat-messages" id="chatMessages" aria-live="polite">
+    <div class="chat-message assistant"><b>CourseUp Assistant</b><div>สวัสดีครับ 👋 ผมช่วยค้นหาและแนะนำหลักสูตรใน CourseUp ได้ ลองถามเกี่ยวกับหัวข้อที่สนใจได้เลยครับ</div></div>
+  </div>
+  <div class="suggestions" id="chatSuggestions">
+    <button type="button" data-question="มีหลักสูตรด้าน Data อะไรบ้าง?">แนะนำหลักสูตรด้าน Data</button>
+    <button type="button" data-question="มีหลักสูตร Python อะไรบ้าง?">หลักสูตร Python</button>
+    <button type="button" data-question="มีหลักสูตรด้าน Cybersecurity หรือไม่?">Cybersecurity</button>
+  </div>
+  <form class="chat-input" id="chatForm">
+    <input id="chatInput" maxlength="4000" autocomplete="off" placeholder="พิมพ์คำถามเกี่ยวกับหลักสูตร..." required>
+    <button id="chatSend" type="submit">ส่ง</button>
+  </form>
+</div>
+<p class="muted small center" id="chatHint">{% if chatbot_connected %}เชื่อมต่อ Claude API แล้ว{% else %}ต้องตั้งค่า ANTHROPIC_API_KEY ก่อนใช้งาน{% endif %}</p>
+<style>
+.chat-messages{padding:22px;min-height:300px;max-height:520px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;background:#fbfcff}
+.chat-message{max-width:85%;padding:12px 15px;border-radius:13px;font-size:13px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-message b{display:block;font-size:11px;margin-bottom:4px;color:#536b8a}
+.chat-message.assistant{align-self:flex-start;background:#edf4ff;color:#203752;border-top-left-radius:4px}
+.chat-message.user{align-self:flex-end;background:#2463eb;color:white;border-top-right-radius:4px}
+.chat-message.user b{color:#e5efff}
+.chat-input input{font:inherit;min-width:0;flex:1;border:1px solid var(--line);border-radius:9px;padding:12px;outline-color:#8db4ff}
+.chat-input button{background:var(--blue);color:white;border:0;border-radius:9px;padding:0 22px;font:inherit;cursor:pointer}
+.chat-input button:disabled{opacity:.55;cursor:wait}
+.suggestions{padding:0 15px 15px;display:flex;gap:8px;flex-wrap:wrap}
+.suggestions button{background:white;border:1px solid var(--line);border-radius:20px;padding:8px 12px;font:inherit;font-size:11px;color:#526b8c;cursor:pointer}
+.suggestions button:hover{border-color:#8db4ff;color:var(--blue)}
+@media(max-width:600px){.chat-message{max-width:95%}.chat-messages{padding:14px;min-height:260px}}
+</style>
+<script>
+(() => {
+  const form = document.getElementById('chatForm');
+  const input = document.getElementById('chatInput');
+  const send = document.getElementById('chatSend');
+  const messagesEl = document.getElementById('chatMessages');
+  const status = document.getElementById('chatStatus');
+  const hint = document.getElementById('chatHint');
+  const suggestions = document.getElementById('chatSuggestions');
+  const history = [];
+
+  function addMessage(role, text) {
+    const item = document.createElement('div');
+    item.className = 'chat-message ' + role;
+    const name = document.createElement('b');
+    name.textContent = role === 'user' ? 'คุณ' : 'CourseUp Assistant';
+    const body = document.createElement('div');
+    body.textContent = text;
+    item.append(name, body);
+    messagesEl.appendChild(item);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return item;
+  }
+
+  async function ask(question) {
+    const text = question.trim();
+    if (!text || send.disabled) return;
+    addMessage('user', text);
+    history.push({role: 'user', content: text});
+    input.value = '';
+    send.disabled = true;
+    send.textContent = 'กำลังคิด...';
+    status.textContent = 'กำลังตอบ';
+    const pending = addMessage('assistant', 'กำลังค้นข้อมูลหลักสูตรและถาม Claude...');
+    try {
+      const response = await fetch('{{ url_for("chat_proxy") }}', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({messages: history})
+      });
+      const data = await response.json();
+      pending.remove();
+      if (!response.ok || !data.ok) throw new Error(data.message || 'ส่งคำถามไม่สำเร็จ');
+      history.push({role: 'assistant', content: data.reply});
+      addMessage('assistant', data.reply);
+      status.textContent = 'พร้อมใช้งาน';
+      hint.textContent = 'เชื่อมต่อ Claude API แล้ว';
+    } catch (error) {
+      pending.remove();
+      addMessage('assistant', 'ขออภัยครับ ' + error.message);
+      status.textContent = 'ตรวจสอบการเชื่อมต่อ';
+      hint.textContent = error.message;
+      history.pop();
+    } finally {
+      send.disabled = false;
+      send.textContent = 'ส่ง';
+      input.focus();
+    }
+  }
+
+  form.addEventListener('submit', event => { event.preventDefault(); ask(input.value); });
+  suggestions.addEventListener('click', event => {
+    const button = event.target.closest('button[data-question]');
+    if (button) ask(button.dataset.question);
+  });
+})();
+</script>
+{% endblock %}
